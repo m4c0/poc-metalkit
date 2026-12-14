@@ -12,6 +12,7 @@
 
 @interface POCViewController : NSViewController<MTKViewDelegate>
 @property (nonatomic,strong) id<MTLCommandQueue> queue;
+@property (nonatomic,strong) id<MTLRenderPipelineState> pipeline0;
 @property (nonatomic,strong) id<MTLRenderPipelineState> pipeline1;
 @property (nonatomic,strong) id<MTLTexture> texture;
 @end
@@ -35,16 +36,7 @@
 }
 @end
 
-static void run() {
-  MTKView * view = [MTKView new];
-  view.device = MTLCreateSystemDefaultDevice();
-  view.clearColor = MTLClearColorMake(0.1, 0.2, 0.3, 1.0);
-
-  POCViewController * vc = [POCViewController new];
-  view.delegate = vc;
-  vc.view = view;
-  vc.queue = [view.device newCommandQueue];
-
+static MTLRenderPipelineDescriptor * createRPD1(MTKView * view) {
   MTLCompileOptions * opts = [MTLCompileOptions new];
   NSError * err;
   NSString * src = @""
@@ -59,13 +51,53 @@ static void run() {
   id <MTLLibrary> lib = [view.device newLibraryWithSource:src options:opts error:&err];
   if (err) {
     NSLog(@"Error compiling shader: %@", err);
-    return;
+    return nil;
   }
 
   MTLRenderPipelineDescriptor * pd = [MTLRenderPipelineDescriptor new];
   pd.vertexFunction = [lib newFunctionWithName:@"vtx"];
   pd.fragmentFunction = [lib newFunctionWithName:@"frg"];
   pd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+  return pd;
+}
+
+static MTLRenderPipelineDescriptor * createRPD2(MTKView * view) {
+  MTLCompileOptions * opts = [MTLCompileOptions new];
+  NSError * err;
+  NSString * src = @""
+    "using namespace metal;"
+    "vertex float4 vtx(uint vid [[vertex_id]]) {"
+    "  return float4(vid & 1, (vid >> 1) & 1, 0, 1);"
+    "}"
+    "fragment float4 frg() {"
+    "  return float4(0.1, 0.2, 0.3, 1.0);"
+    "}";
+  id <MTLLibrary> lib = [view.device newLibraryWithSource:src options:opts error:&err];
+  if (err) {
+    NSLog(@"Error compiling shader: %@", err);
+    return nil;
+  }
+
+  MTLRenderPipelineDescriptor * pd = [MTLRenderPipelineDescriptor new];
+  pd.vertexFunction = [lib newFunctionWithName:@"vtx"];
+  pd.fragmentFunction = [lib newFunctionWithName:@"frg"];
+  pd.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm;
+  return pd;
+}
+
+static void run() {
+  MTKView * view = [MTKView new];
+  view.device = MTLCreateSystemDefaultDevice();
+  view.clearColor = MTLClearColorMake(0.1, 0.2, 0.3, 1.0);
+
+  POCViewController * vc = [POCViewController new];
+  view.delegate = vc;
+  vc.view = view;
+  vc.queue = [view.device newCommandQueue];
+
+  NSError * err;
+  MTLRenderPipelineDescriptor * pd = createRPD1(view);
+  if (!pd) return;
   vc.pipeline1 = [view.device newRenderPipelineStateWithDescriptor:pd error:&err];
   if (err) {
     NSLog(@"Error creating pipeline: %@", err);
@@ -79,11 +111,12 @@ static void run() {
   td.usage       = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
   vc.texture = [view.device newTextureWithDescriptor:td];
 
-  uint32_t bytes[16 * 16];
-  for (int i = 0; i < 16 * 16; i++) bytes[i] = 0xff5555ff;
-
-  MTLRegion r = { {0,0,0}, {16,16,1} };
-  [vc.texture replaceRegion:r mipmapLevel:0 withBytes:bytes bytesPerRow:16*4];
+  pd = createRPD2(view);
+  vc.pipeline0 = [view.device newRenderPipelineStateWithDescriptor:pd error:&err];
+  if (err) {
+    NSLog(@"Error creating pipeline: %@", err);
+    return;
+  }
 
   NSWindow * w = [NSWindow windowWithContentViewController:vc];
   w.styleMask = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable;
