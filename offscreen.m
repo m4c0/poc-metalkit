@@ -23,7 +23,17 @@
 
   id<MTLCommandBuffer> cb = [self.queue commandBuffer];
 
-  id<MTLRenderCommandEncoder> enc = [cb renderCommandEncoderWithDescriptor:rpd];
+  MTLRenderPassDescriptor * off = [MTLRenderPassDescriptor new];
+  off.colorAttachments[0].texture     = self.texture;
+  off.colorAttachments[0].loadAction  = MTLLoadActionClear;
+  off.colorAttachments[0].storeAction = MTLStoreActionStore;
+
+  id<MTLRenderCommandEncoder> enc = [cb renderCommandEncoderWithDescriptor:off];
+  [enc setRenderPipelineState:self.pipeline0];
+  [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+  [enc endEncoding];
+
+  enc = [cb renderCommandEncoderWithDescriptor:rpd];
   [enc setRenderPipelineState:self.pipeline1];
   [enc setFragmentTexture:self.texture atIndex:0];
   [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
@@ -61,16 +71,17 @@ static MTLRenderPipelineDescriptor * createRPD1(MTKView * view) {
   return pd;
 }
 
-static MTLRenderPipelineDescriptor * createRPD2(MTKView * view) {
+static MTLRenderPipelineDescriptor * createRPD0(MTKView * view) {
   MTLCompileOptions * opts = [MTLCompileOptions new];
   NSError * err;
   NSString * src = @""
     "using namespace metal;"
     "vertex float4 vtx(uint vid [[vertex_id]]) {"
-    "  return float4(vid & 1, (vid >> 1) & 1, 0, 1);"
+    "  float2 p = float2(vid & 1, (vid >> 1) & 1); "
+    "  return float4(p * 3 - 1, 0, 1);"
     "}"
     "fragment float4 frg() {"
-    "  return float4(0.1, 0.2, 0.3, 1.0);"
+    "  return float4(0.3, 0.3, 0.3, 1.0);"
     "}";
   id <MTLLibrary> lib = [view.device newLibraryWithSource:src options:opts error:&err];
   if (err) {
@@ -111,7 +122,7 @@ static void run() {
   td.usage       = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
   vc.texture = [view.device newTextureWithDescriptor:td];
 
-  pd = createRPD2(view);
+  pd = createRPD0(view);
   vc.pipeline0 = [view.device newRenderPipelineStateWithDescriptor:pd error:&err];
   if (err) {
     NSLog(@"Error creating pipeline: %@", err);
