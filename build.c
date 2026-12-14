@@ -46,6 +46,7 @@ int main(int argc, char ** argv) {
   if (cc("texture.m",       "app.app/Contents/MacOS/texture"       )) return 1;
   if (cc("texture-unorm.m", "app.app/Contents/MacOS/texture-unorm" )) return 1;
   if (cc("picking.m",       "app.app/Contents/MacOS/picking"       )) return 1;
+  if (cc("offscreen.m",     "app.app/Contents/MacOS/offscreen"     )) return 1;
 
   return 0;
 }
